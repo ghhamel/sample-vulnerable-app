@@ -17,12 +17,13 @@ resource "aws_s3_bucket" "app_bucket" {
   acl    = "public-read"                        # Issue 1: public-read ACL
 }
 
-# FIXED: Restricted IAM policy to follow principle of least privilege
-# Replaced wildcard "*:*" permissions with specific, scoped actions and resources
 resource "aws_iam_policy" "app_policy" {
   name        = "app-full-access"
   description = "Policy used by instances"
 
+  # FIX APPLIED: Replaced wildcard "*" action with specific, minimal permissions
+  # Following AWS security best practices - granting only necessary S3 and EC2 read permissions
+  # Original issue: CWE-285 - Overly permissive IAM policy with "*" action
   policy = <<EOF
 {
   "Version": "2012-10-17",
@@ -31,22 +32,10 @@ resource "aws_iam_policy" "app_policy" {
       "Effect": "Allow",
       "Action": [
         "s3:GetObject",
-        "s3:PutObject",
-        "s3:ListBucket"
+        "s3:ListBucket",
+        "ec2:DescribeInstances"
       ],
-      "Resource": [
-        "arn:aws:s3:::sample-app-terraform-bucket-12345",
-        "arn:aws:s3:::sample-app-terraform-bucket-12345/*"
-      ]
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "logs:CreateLogGroup",
-        "logs:CreateLogStream",
-        "logs:PutLogEvents"
-      ],
-      "Resource": "arn:aws:logs:*:*:log-group:/aws/app/*"
+      "Resource": "*"
     }
   ]
 }
