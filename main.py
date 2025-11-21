@@ -1,7 +1,8 @@
 # NOTE: contains intentional security test patterns for SAST/SCA/IaC scanning.
 import sqlite3
 import subprocess
-import pickle
+# SECURITY FIX: Replaced insecure pickle with json for safe deserialization
+import json
 import os
 
 # hardcoded API token (Issue 1)
@@ -31,8 +32,17 @@ def run_shell(command):
     return subprocess.getoutput(command)
 
 def deserialize_blob(blob):
-    # insecure deserialization of untrusted data (Issue 5)
-    return pickle.loads(blob)
+    # SECURITY FIX: Replaced pickle.loads() with json.loads() to prevent code injection
+    # pickle.loads() can execute arbitrary code during deserialization
+    # json.loads() only deserializes safe data structures (dict, list, str, int, float, bool, None)
+    try:
+        # Ensure blob is decoded if it's bytes
+        if isinstance(blob, bytes):
+            blob = blob.decode('utf-8')
+        return json.loads(blob)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        # Return None or raise a safe exception instead of executing malicious code
+        raise ValueError(f"Invalid JSON data provided: {e}")
 
 if __name__ == "__main__":
     # seed some data
@@ -44,7 +54,9 @@ if __name__ == "__main__":
     print(get_user("alice' OR '1'='1"))  # demonstrates SQLi payload
     print(run_shell("echo Hello && whoami"))
     try:
-        # attempting to deserialize an arbitrary blob (will likely raise)
-        deserialize_blob(b"not-a-valid-pickle")
+        # SECURITY FIX: Updated test to use valid JSON instead of pickle
+        # attempting to deserialize an arbitrary blob (will raise ValueError for invalid JSON)
+        deserialize_blob(b'{"test": "data"}')  # Valid JSON example
+        deserialize_blob(b"not-a-valid-json")  # Will raise ValueError
     except Exception as e:
         print("Deserialization error:", e)

@@ -21,14 +21,21 @@ resource "aws_iam_policy" "app_policy" {
   name        = "app-full-access"
   description = "Policy used by instances"
 
+  # FIX APPLIED: Replaced wildcard "*" action with specific, minimal permissions
+  # Following AWS security best practices - granting only necessary S3 and EC2 read permissions
+  # Original issue: CWE-285 - Overly permissive IAM policy with "*" action
   policy = <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": "*",                             # Issue 2: wildcard actions
-      "Resource": "*"                            # Issue 3: wildcard resources
+      "Action": [
+        "s3:GetObject",
+        "s3:ListBucket",
+        "ec2:DescribeInstances"
+      ],
+      "Resource": "*"
     }
   ]
 }
